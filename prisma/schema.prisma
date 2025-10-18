@@ -1,0 +1,159 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql" // o "mysql", "sqlite", etc.
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String          @id @default(cuid())
+  name          String?
+  email         String          @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  // Relaciones con Auth.js
+  accounts      Account[]
+  sessions      Session[]
+
+  // Sistema de roles y permisos
+  roles         UserRole[]      // Múltiples roles por usuario
+  policies      UserPolicy[]    // Políticas específicas del usuario
+
+  @@map("users")
+}
+
+model Role {
+  id          String       @id @default(cuid())
+  name        String       @unique // "admin", "editor", "viewer", etc.
+  description String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  users       UserRole[]
+  policies    RolePolicy[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(cuid())
+  resource    String   // "posts", "users", "comments", etc.
+  action      String   // "create", "read", "update", "delete", "publish", etc.
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  rolePolicies RolePolicy[]
+  userPolicies UserPolicy[]
+
+  @@unique([resource, action])
+  @@map("permissions")
+}
+
+// Tabla intermedia: Usuario - Rol
+model UserRole {
+  id        String   @id @default(cuid())
+  userId    String
+  roleId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+// Políticas de Rol: Define qué puede hacer un rol
+model RolePolicy {
+  id           String   @id @default(cuid())
+  roleId       String
+  permissionId String
+  effect       Effect   @default(ALLOW) // ALLOW o DENY
+  conditions   Json?    // Condiciones opcionales (JSON)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_policies")
+}
+
+// Políticas de Usuario: Permisos específicos por usuario (sobrescriben el rol)
+model UserPolicy {
+  id           String   @id @default(cuid())
+  userId       String
+  permissionId String
+  effect       Effect   @default(ALLOW) // ALLOW o DENY
+  conditions   Json?    // Condiciones opcionales (JSON)
+  priority     Int      @default(0) // Mayor prioridad sobrescribe
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, permissionId])
+  @@map("user_policies")
+}
+
+enum Effect {
+  ALLOW
+  DENY
+}
+
+// ============================================
+// Modelos de Auth.js (sin cambios)
+// ============================================
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+  @@map("verification_tokens")
+}
