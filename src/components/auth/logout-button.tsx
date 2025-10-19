@@ -1,12 +1,27 @@
 'use client'
 
-import { useMutation } from "@tanstack/react-query"
+import { clearUserId } from "@/hooks/auth/use-user-id"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { signOut } from "next-auth/react"
 import { logoutAction } from "@/actions/auth/auth"
 
+
 export function LogoutButtonAlt() {
+
+  const queryClient = useQueryClient();
   const logoutMutation = useMutation({
     mutationFn: async () => {
+      // Limpiar el userId del caché
+      clearUserId(queryClient)
+
+      // Limpiar los permisos
+      queryClient.removeQueries({ queryKey: ['user-permissions'] })
+
+      // Limpiar otras queries si las tienes
+      queryClient.clear() // O limpiar todo
+
+      // Hacer logout de NextAuth
+      await logoutAction();
       await signOut({ callbackUrl: "/" })
     },
     onSuccess: () => {

@@ -17,7 +17,7 @@ export default auth((req) => {
       (path) => path !== "/" && pathname.startsWith(path + "/")
     )
 
-  console.log({ isPublic, isLoggedIn, pathname }) // útil para depurar
+  //console.log({ isPublic, isLoggedIn, pathname }) // útil para depurar
 
   // Si no está logueado y la ruta no es pública → redirige al login
   if (!isLoggedIn && !isPublic) {

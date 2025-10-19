@@ -1,10 +1,12 @@
 // components/auth/login-form.tsx
 'use client'
 
-import { useMutation } from "@tanstack/react-query"
+import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { loginWithCredentials } from "@/actions/auth/auth"
+import { getUserPermissionsAction } from "@/actions/auth/permissions"
+import { setUserId } from "@/hooks/auth/use-user-id"
 
 interface LoginFormProps {
   callbackUrl?: string
@@ -14,19 +16,40 @@ export function LoginForm({ callbackUrl = "/dashboard" }: LoginFormProps) {
   const router = useRouter()
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
+  const queryClient = useQueryClient();
+
 
   const loginMutation = useMutation({
     mutationFn: async (credentials: { email: string; password: string }) => {
       return await loginWithCredentials(credentials)
     },
-    onSuccess: (data) => {
-      if (data.success) {
+    onSuccess: async (data) => {
+      const userId = data?.user?.id
+
+      if (data.success && userId) {
+        console.log('🔑 Login exitoso')
+
+        // ✅ 1. Guardar el userId en caché PRIMERO (sync)
+        setUserId(queryClient, userId)
+
+        // ✅ 2. Cargar permisos y guardarlos directamente
+        const permissionsResult = await getUserPermissionsAction(userId)
+
+        if (permissionsResult.success) {
+          queryClient.setQueryData(
+            ['user-permissions', userId],
+            permissionsResult.user
+          )
+          console.log('✅ Permisos guardados en caché')
+        }
         router.push(callbackUrl)
         router.refresh()
+      } else {
+        console.warn("⚠️ No se recibió el ID del usuario después del login.")
       }
     },
     onError: (error) => {
-      console.error('Error en login:', error)
+      console.error('❌ Error en login:', error)
     }
   })
 
@@ -89,6 +112,7 @@ export function LoginForm({ callbackUrl = "/dashboard" }: LoginFormProps) {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
+              autoComplete="off"
               disabled={isLoading}
               className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 disabled:bg-gray-100"
               placeholder="••••••••"

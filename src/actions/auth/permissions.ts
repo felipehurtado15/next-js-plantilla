@@ -192,7 +192,7 @@ export async function assignPermissionToUser(
   permissionId: string,
   effect: "ALLOW" | "DENY" = "ALLOW",
   priority: number = 0,
-  conditions?: any
+  conditions?: string
 ) {
   const session = await auth()
   if (!session?.user) {
@@ -270,14 +270,26 @@ export async function getUserPermissionsAction(userId: string) {
   try {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      include: {
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        image: true,
+        // relaciones
         roles: {
-          include: {
+          select: {
             role: {
-              include: {
+              select: {
+                name: true,
                 policies: {
-                  include: {
-                    permission: true,
+                  select: {
+                    effect: true,
+                    permission: {
+                      select: {
+                        resource: true,
+                        action: true,
+                      },
+                    },
                   },
                 },
               },
@@ -285,12 +297,19 @@ export async function getUserPermissionsAction(userId: string) {
           },
         },
         policies: {
-          include: {
-            permission: true,
+          select: {
+            effect: true,
+            permission: {
+              select: {
+                resource: true,
+                action: true,
+              },
+            },
           },
         },
       },
     })
+
 
     if (!user) {
       return { success: false, error: "Usuario no encontrado" }

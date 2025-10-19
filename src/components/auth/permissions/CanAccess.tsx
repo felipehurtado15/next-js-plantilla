@@ -1,6 +1,6 @@
 'use client'
 
-import { usePermissions } from "@/hooks/use-permissions"
+import { usePermissions } from "@/hooks/auth/use-permissions"
 import { ReactNode } from "react"
 
 interface CanAccessProps {

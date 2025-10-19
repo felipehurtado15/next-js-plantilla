@@ -22,11 +22,17 @@ model User {
   accounts      Account[]
   sessions      Session[]
 
+  // Estado eliminado suave
+  deleted Boolean       @default(false) // Indicador de eliminación suave
+  deletedAt DateTime?
+  deletedBy String?
+
   // Sistema de roles y permisos
   roles         UserRole[]      // Múltiples roles por usuario
   policies      UserPolicy[]    // Políticas específicas del usuario
 
   @@map("users")
+  @@index([deleted])
 }
 
 model Role {

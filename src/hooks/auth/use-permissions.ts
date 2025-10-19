@@ -3,22 +3,23 @@
 
 import { getUserPermissionsAction } from "@/actions/auth/permissions"
 import { useQuery } from "@tanstack/react-query"
-import { useSession } from "next-auth/react"
+import { useUserId } from "./use-user-id";
+
 
 /**
  * Hook para verificar permisos del usuario actual
  */
 export function usePermissions() {
-  const { data: session } = useSession()
-  
+  const currentUser = useUserId();
+
   const { data, isLoading } = useQuery({
-    queryKey: ['user-permissions', session?.user?.id],
+    queryKey: ['user-permissions', currentUser],
     queryFn: async () => {
-      if (!session?.user?.id) return null
-      const result = await getUserPermissionsAction(session.user.id)
+      if (!currentUser) return null 
+      const result = await getUserPermissionsAction(currentUser || "")
       return result.success ? result.user : null
     },
-    enabled: !!session?.user?.id,
+    enabled: !!currentUser,
     staleTime: 5 * 60 * 1000, // 5 minutos
   })
 
@@ -72,7 +73,7 @@ export function usePermissions() {
    */
   const hasAllRoles = (roleNames: string[]): boolean => {
     if (!data) return false
-    return roleNames.every(roleName => 
+    return roleNames.every(roleName =>
       data.roles.some(ur => ur.role.name === roleName)
     )
   }

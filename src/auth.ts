@@ -9,6 +9,7 @@ import type { NextAuthConfig } from "next-auth"
 
 export const authConfig = {
   adapter: PrismaAdapter(prisma),
+  trustHost: true,
   providers: [
     Google({
       clientId: process.env.AUTH_GOOGLE_ID!,
